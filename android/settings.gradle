@@ -1,6 +1,19 @@
+// pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
+// plugins { id("com.facebook.react.settings") }
+// extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+// rootProject.name = 'ScrollSagaProject'
+// include ':app'
+// includeBuild('../node_modules/@react-native/gradle-plugin')
+
+
+// Configures the React Native Gradle Settings plugin used for autolinking
 pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
 plugins { id("com.facebook.react.settings") }
 extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
-rootProject.name = 'ScrollSagaProject'
-include ':app'
-includeBuild('../node_modules/@react-native/gradle-plugin')
+// If using .gradle.kts files:
+// extensions.configure<com.facebook.react.ReactSettingsExtension> { autolinkLibrariesFromCommand() }
+includeBuild("../node_modules/@react-native/gradle-plugin")
+rootProject.name = "ScrollSagaProject"
+
+// Include your existing Gradle modules here.
+include(":app")

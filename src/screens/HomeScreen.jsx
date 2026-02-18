@@ -1,104 +1,232 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_ENDPOINTS, buildApiUrl, buildImageUrl } from '../constants/api';
 
-import React from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, ScrollView } from 'react-native';
 export default function HomeScreen({ navigation }) {
+  const [novels, setNovels] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadHighlights = async () => {
+      try {
+        const response = await fetch(buildApiUrl(API_ENDPOINTS.novels), {
+          method: 'GET',
+        });
+
+        if (!response.ok) {
+          throw new Error('Could not load highlights');
+        }
+
+        const data = await response.json();
+        if (isMounted) {
+          setNovels(data.slice(0, 8));
+        }
+      } catch (error) {
+        if (isMounted) {
+          setNovels([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadHighlights();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const openLogin = () => {
+    navigation.getParent()?.navigate('Login');
+  };
+
+  const openRegister = () => {
+    navigation.getParent()?.navigate('Register');
+  };
+
+  const openExplore = () => {
+    navigation.navigate('Explore');
+  };
+
+  const openNovel = novel => {
+    navigation.getParent()?.navigate('NovelDetails', {
+      novelId: novel.novel_id,
+      novelTitle: novel.novel_title,
+    });
+  };
+
   return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.heroCard}>
+          <Image
+            source={require('../images/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.heroTitle}>Scroll Saga</Text>
+          <Text style={styles.heroSubtitle}>
+            Read epic stories in a clean, feed-first app experience.
+          </Text>
 
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Logo */}
-      <Image
-        source={require('../images/logo.png')} 
-        style={styles.logo}
-        resizeMode="contain"
-      />
-         {/* Description below */}
-      <View style={styles.descriptionContainer}>
-        <Text style={styles.descriptionTitle}>Welcome to Scroll Saga</Text>
-        <Text style={styles.descriptionText}>
-          Discover amazing novels, track your progress, and join the Scroll Saga community.
-        </Text>
-      </View>
+          <View style={styles.heroButtons}>
+            <Pressable style={styles.primaryButton} onPress={openExplore}>
+              <Text style={styles.primaryButtonText}>Start Exploring</Text>
+            </Pressable>
+            <Pressable style={styles.ghostButton} onPress={openLogin}>
+              <Text style={styles.ghostButtonText}>Login</Text>
+            </Pressable>
+            <Pressable style={styles.ghostButton} onPress={openRegister}>
+              <Text style={styles.ghostButtonText}>Create Account</Text>
+            </Pressable>
+          </View>
+        </View>
 
-      <View style={styles.buttonContainer}>
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => navigation.navigate('Listings')}>
-          <Text style={styles.buttonText}>Browse Novels</Text>
-        </TouchableOpacity>
+        <Text style={styles.sectionTitle}>Trending Right Now</Text>
 
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => navigation.navigate('Register')}>
-          <Text style={styles.buttonText}>Register</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => navigation.navigate('Login')}>
-          <Text style={styles.buttonText}>Login</Text>
-        </TouchableOpacity>
-      </View>
-
-   
-    </ScrollView>
+        {loading ? (
+          <ActivityIndicator size="large" color="#111827" />
+        ) : novels.length === 0 ? (
+          <Text style={styles.emptyText}>
+            No highlights yet. Open Explore to refresh listings.
+          </Text>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.row}>
+              {novels.map(novel => (
+                <Pressable
+                  key={novel.novel_id}
+                  style={styles.previewCard}
+                  onPress={() => openNovel(novel)}
+                >
+                  <Image
+                    source={{ uri: buildImageUrl(novel.cover_image) }}
+                    style={styles.previewImage}
+                  />
+                  <Text style={styles.previewTitle} numberOfLines={2}>
+                    {novel.novel_title}
+                  </Text>
+                  <Text style={styles.previewMeta} numberOfLines={1}>
+                    {novel.author}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  content: {
     padding: 16,
-    backgroundColor:'#3a2a1f',
-    alignItems: 'center',
+    paddingBottom: 24,
+  },
+  heroCard: {
+    borderRadius: 16,
+    backgroundColor: '#111827',
+    padding: 16,
+    marginBottom: 20,
   },
   logo: {
-    width: 200,
-    height: 120,
-    marginBottom: 30,
-    backgroundColor: '#3a2a1f',
-    paddingLeft:10,
-    paddingRight: 10,
     width: '100%',
-    borderRadius:8
+    height: 90,
+    marginBottom: 8,
   },
-  buttonContainer: {
-    width: '100%',
-    marginBottom: 30,
+  heroTitle: {
+    color: '#ffffff',
+    fontSize: 26,
+    fontWeight: '800',
   },
-  button: {
-    backgroundColor:  '#f4e1c1', 
-    paddingVertical: 14,
-    borderRadius: 8,
-    marginVertical: 6,
+  heroSubtitle: {
+    color: '#d1d5db',
+    marginTop: 8,
+    lineHeight: 20,
+  },
+  heroButtons: {
+    marginTop: 16,
+  },
+  primaryButton: {
+    borderRadius: 10,
+    paddingVertical: 12,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 3,
-  },
-  buttonText: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  descriptionContainer: {
-    width: '100%',
-    backgroundColor: '#f4e1c1',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: 20
-  },
-  descriptionTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    backgroundColor: '#ef4444',
     marginBottom: 10,
   },
-  descriptionText: {
-    fontSize: 16,
-    lineHeight: 24,
-    textAlign: 'center',
-    color: '#555',
+  primaryButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  ghostButton: {
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#374151',
+    backgroundColor: '#1f2937',
+    marginBottom: 10,
+  },
+  ghostButtonText: {
+    color: '#f3f4f6',
+    fontWeight: '600',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  row: {
+    flexDirection: 'row',
+  },
+  previewCard: {
+    width: 170,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    padding: 10,
+    marginRight: 12,
+  },
+  previewImage: {
+    width: '100%',
+    height: 190,
+    borderRadius: 8,
+    marginBottom: 8,
+    backgroundColor: '#f3f4f6',
+  },
+  previewTitle: {
+    color: '#111827',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  previewMeta: {
+    marginTop: 4,
+    color: '#6b7280',
+    fontSize: 12,
+  },
+  emptyText: {
+    color: '#6b7280',
   },
 });

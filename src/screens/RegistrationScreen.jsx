@@ -1,229 +1,234 @@
 import React, { useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Image,
-  ActivityIndicator,
+  View,
 } from 'react-native';
-// import * as ImagePicker from 'expo-image-picker'; // or react-native-image-picker
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_ENDPOINTS, buildApiUrl } from '../constants/api';
+
+const initialForm = {
+  username: '',
+  email: '',
+  password: '',
+  confirm_password: '',
+  bio: '',
+  profile_photo: '',
+};
 
 export default function RegistrationScreen({ navigation }) {
-  const [form, setForm] = useState({
-    username: '',
-    email: '',
-    password: '',
-    confirm_password: '',
-    bio: '',
-    profile_photo: null,
-  });
-
+  const [form, setForm] = useState(initialForm);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleChange = (key, value) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  };
-
-      const handlePhoto = async () => {
-        let result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          base64: true,
-          quality: 0.7,
-        });
-
-    if (!result.canceled) {
-      const base64Image = `data:image/jpeg;base64,${result.assets[0].base64}`;
-      setForm((prev) => ({ ...prev, profile_photo: base64Image }));
-    }
+    setForm(prev => ({ ...prev, [key]: value }));
   };
 
   const handleSubmit = async () => {
     setSuccess('');
     setError('');
+
+    if (!form.username || !form.email || !form.password || !form.confirm_password) {
+      setError('Username, email, password, and confirm password are required.');
+      return;
+    }
+
+    if (!form.email.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (form.password !== form.confirm_password) {
+      setError('Passwords do not match.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // Client-side validation
-      if (!form.username || !form.email || !form.password || !form.confirm_password) {
-        setError('All fields are required.');
-        setLoading(false);
-        return;
-      }
-      if (form.password !== form.confirm_password) {
-        setError('Passwords do not match.');
-        setLoading(false);
-        return;
-      }
-      if (form.profile_photo && !form.profile_photo.startsWith('data:image/')) {
-        setError('Invalid profile photo format.');
-        setLoading(false);
-        return;
-      }
+      const payload = {
+        ...form,
+        profile_photo: form.profile_photo.trim() || null,
+      };
 
-      // API call
-      const res = await fetch('https://lifegiver13.pythonanywhere.com/register', {
+      const response = await fetch(buildApiUrl(API_ENDPOINTS.register), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await response.json();
 
-      if (!res.ok) {
+      if (!response.ok) {
         throw new Error(data.message || 'Registration failed');
       }
 
-      setSuccess(data.message);
-      setForm({
-        username: '',
-        email: '',
-        password: '',
-        confirm_password: '',
-        bio: '',
-        profile_photo: null,
-      });
-
-      setTimeout(() => {
-        navigation.navigate('Login');
-      }, 1500);
-    } catch (err) {
-      setError(err.message);
+      setSuccess(data.message || 'Registration successful.');
+      setForm(initialForm);
+      Alert.alert('Registration complete', data.message || 'You can now login.');
+      navigation.replace('Login');
+    } catch (submitError) {
+      setError(submitError.message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Register</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <Text style={styles.title}>Create account</Text>
+          <Text style={styles.subtitle}>Join Scroll Saga and start saving progress.</Text>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {success ? <Text style={styles.success}>{success}</Text> : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {success ? <Text style={styles.success}>{success}</Text> : null}
 
-      <TextInput
-        style={styles.input}
-        placeholder="Username"
-        value={form.username}
-        onChangeText={(text) => handleChange('username', text)}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        keyboardType="email-address"
-        value={form.email}
-        onChangeText={(text) => handleChange('email', text)}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        secureTextEntry
-        value={form.password}
-        onChangeText={(text) => handleChange('password', text)}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Confirm Password"
-        secureTextEntry
-        value={form.confirm_password}
-        onChangeText={(text) => handleChange('confirm_password', text)}
-      />
-      <TextInput
-        style={[styles.input, { height: 80 }]}
-        placeholder="Your bio..."
-        multiline
-        value={form.bio}
-        onChangeText={(text) => handleChange('bio', text)}
-      />
+          <TextInput
+            style={styles.input}
+            placeholder="Username"
+            placeholderTextColor="#9ca3af"
+            autoCapitalize="none"
+            value={form.username}
+            onChangeText={text => handleChange('username', text)}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor="#9ca3af"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={form.email}
+            onChangeText={text => handleChange('email', text)}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor="#9ca3af"
+            secureTextEntry
+            value={form.password}
+            onChangeText={text => handleChange('password', text)}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Confirm Password"
+            placeholderTextColor="#9ca3af"
+            secureTextEntry
+            value={form.confirm_password}
+            onChangeText={text => handleChange('confirm_password', text)}
+          />
+          <TextInput
+            style={[styles.input, styles.bioInput]}
+            placeholder="Bio (optional)"
+            placeholderTextColor="#9ca3af"
+            multiline
+            value={form.bio}
+            onChangeText={text => handleChange('bio', text)}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Profile photo URL or base64 (optional)"
+            placeholderTextColor="#9ca3af"
+            value={form.profile_photo}
+            onChangeText={text => handleChange('profile_photo', text)}
+          />
 
-      <TouchableOpacity style={styles.photoButton} onPress={handlePhoto}>
-        <Text style={styles.photoButtonText}>
-          {form.profile_photo ? 'Change Photo' : 'Upload Profile Photo'}
-        </Text>
-      </TouchableOpacity>
-        {/* 
-      {form.profile_photo && (
-        <Image source={{ uri: form.profile_photo }} style={styles.previewPhoto} />
-      )} */}
+          <Pressable style={styles.primaryButton} onPress={handleSubmit} disabled={loading}>
+            {loading ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text style={styles.primaryButtonText}>Register</Text>
+            )}
+          </Pressable>
 
-      <TouchableOpacity style={styles.submitButton} onPress={handleSubmit} disabled={loading}>
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Register</Text>}
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-        <Text style={styles.loginLink}>Already have an account? Login</Text>
-      </TouchableOpacity>
-    </ScrollView>
+          <Pressable
+            style={styles.secondaryButton}
+            onPress={() => navigation.navigate('Login')}
+          >
+            <Text style={styles.secondaryButtonText}>Already have an account? Login</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 20,
-    backgroundColor: '#f4e1c1',
-    alignItems: 'center',
-    flexGrow: 1,
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  content: {
+    padding: 16,
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    padding: 18,
   },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  subtitle: {
+    marginTop: 6,
+    marginBottom: 12,
+    color: '#6b7280',
   },
   input: {
-    width: '100%',
-    backgroundColor: '#3a2a1f',
-    padding: 12,
-    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     marginBottom: 10,
-    color:'#fff'
+    color: '#111827',
+    backgroundColor: '#ffffff',
   },
-  photoButton: {
-    backgroundColor: '#3a2a1f',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 10,
-    alignItems: 'center',
-  },
-  photoButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  previewPhoto: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    marginBottom: 15,
-  },
-  submitButton: {
-    backgroundColor: '#3a2a1f',
-    padding: 14,
-    borderRadius: 8,
-    width: '100%',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  submitText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  loginLink: {
-    color: '#fff',
-    marginTop: 10,
-    fontWeight: 'bold',
+  bioInput: {
+    minHeight: 84,
+    textAlignVertical: 'top',
   },
   error: {
-    color: 'red',
+    color: '#dc2626',
     marginBottom: 10,
   },
   success: {
-    color: 'green',
+    color: '#16a34a',
     marginBottom: 10,
   },
- 
+  primaryButton: {
+    marginTop: 2,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    backgroundColor: '#ef4444',
+  },
+  primaryButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  secondaryButton: {
+    marginTop: 10,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  secondaryButtonText: {
+    color: '#111827',
+    fontWeight: '600',
+  },
 });

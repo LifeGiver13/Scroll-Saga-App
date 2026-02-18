@@ -1,155 +1,229 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, Button, StyleSheet, ActivityIndicator, Image, ScrollView, Linking } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_ENDPOINTS, buildApiUrl, buildImageUrl } from '../constants/api';
 
-export default function ListingsScreen() {
+export default function ListingsScreen({ navigation }) {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
+  const fetchListings = useCallback(async (isRefreshing = false) => {
+    if (isRefreshing) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
 
-  const navigation = useNavigation();
-  // Fetch listings
-  const fetchListings = async () => {
     try {
-      const res = await fetch("https://lifegiver13.pythonanywhere.com/api/novels", {
-        method: "GET",
-        credentials: "include",
+      setError('');
+
+      const response = await fetch(buildApiUrl(API_ENDPOINTS.novels), {
+        method: 'GET',
+        credentials: 'include',
       });
-      if (!res.ok) throw new Error('Failed to fetch listings');
-      const data = await res.json();
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch listings');
+      }
+
+      const data = await response.json();
       setListings(data);
-    } catch (err) {
-      setError(err.message);
+    } catch (fetchError) {
+      setError(fetchError.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
-
-  
-  useEffect(() => {
-    fetchListings(); 
   }, []);
 
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Trending Novels</Text>
+  useEffect(() => {
+    fetchListings();
+  }, [fetchListings]);
 
-      {/* Display loading indicator while fetching */}
-      {loading ? (
-        <ActivityIndicator size="large" color="#3a2a1f" />
-      ) : error ? (
-        <Text style={styles.error}>{error}</Text>
-      ) : listings.length === 0 ? (
-        <Text>No listings found.</Text> 
-      ) : (
-        <View style={styles.listContainer}>
-          {/* Display listings */}
-          <ScrollView style={styles.list}>
-            {listings.map((l, index) => (
-              <View key={index} style={styles.listItem}>
-                <View style={styles.listItemContent}>
-                  {/* Display cover image using React Native Image component */}
-                  <Image
-                    style={styles.listImage}
-                    source={{ uri: `https://lifegiver13.pythonanywhere.com/static/images/${l.cover_image}` }}
-                    alt={l.novel_title}
-                  />
-                  <View style={styles.listItemText}>
-                    <Text style={styles.novelTitle}>{l.novel_title}</Text>
-                    <Text style={styles.authorText}>Author: {l.author}</Text>
-                    <Text style={styles.descriptionText}>{l.description}</Text>
-                    {/* Button for "Read Now!" */}
-                    <Button
-                      title="Read Now!"
-                      color="#3a2a1f"
-                      onPress={() =>
-                       navigation.navigate('NovelDetails',{
-                        novelId: l.novel_id,
-                        novelTitle: l.novel_title
-                       })
-                      }
-                    />
-                  </View>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-    </View>
+  const openNovel = novel => {
+    navigation.getParent()?.navigate('NovelDetails', {
+      novelId: novel.novel_id,
+      novelTitle: novel.novel_title,
+    });
+  };
+
+  const renderItem = ({ item }) => (
+    <Pressable style={styles.card} onPress={() => openNovel(item)}>
+      <Image
+        source={{ uri: buildImageUrl(item.cover_image) }}
+        style={styles.thumbnail}
+      />
+      <View style={styles.cardBody}>
+        <Text style={styles.title} numberOfLines={2}>
+          {item.novel_title}
+        </Text>
+        <Text style={styles.author} numberOfLines={1}>
+          {item.author}
+        </Text>
+        <Text style={styles.description} numberOfLines={3}>
+          {item.description}
+        </Text>
+        <Text style={styles.meta}>
+          {item.genre} - {item.publish_date}
+        </Text>
+      </View>
+    </Pressable>
+  );
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#ef4444" />
+        <Text style={styles.loadingText}>Loading your feed...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (error && listings.length === 0) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <Text style={styles.errorTitle}>Could not load feed</Text>
+        <Text style={styles.errorText}>{error}</Text>
+        <Pressable style={styles.retryButton} onPress={() => fetchListings()}>
+          <Text style={styles.retryText}>Retry</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <FlatList
+        data={listings}
+        keyExtractor={item => String(item.novel_id)}
+        renderItem={renderItem}
+        refreshing={refreshing}
+        onRefresh={() => fetchListings(true)}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.headerTitle}>Explore</Text>
+            <Text style={styles.headerSubtitle}>
+              Fresh chapters and trending stories.
+            </Text>
+            {error ? <Text style={styles.errorInline}>{error}</Text> : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>No novels are available yet.</Text>
+        }
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    padding: 20,
+    backgroundColor: '#f8fafc',
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f4e1c1',
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 20,
+  },
+  loadingText: {
+    marginTop: 10,
+    color: '#6b7280',
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  errorText: {
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+  retryButton: {
+    marginTop: 14,
+    backgroundColor: '#ef4444',
+    borderRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  retryText: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  listContent: {
+    paddingHorizontal: 12,
+    paddingBottom: 20,
+  },
+  header: {
+    paddingVertical: 12,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  headerSubtitle: {
+    marginTop: 4,
+    color: '#6b7280',
+  },
+  errorInline: {
+    marginTop: 6,
+    color: '#dc2626',
+  },
+  emptyText: {
+    textAlign: 'center',
+    marginTop: 24,
+    color: '#6b7280',
+  },
+  card: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    backgroundColor: '#ffffff',
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  thumbnail: {
+    width: '100%',
+    height: 210,
+    backgroundColor: '#f3f4f6',
+  },
+  cardBody: {
+    padding: 12,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    marginBottom: 12,
-    marginTop: 15,
-    textAlign: 'center',
-    color: '#3a2a1f',
-    fontFamily: 'Georgia', 
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#111827',
   },
-  error: {
-    color: 'red',
-    textAlign: 'center',
-    marginVertical: 4,
+  author: {
+    marginTop: 4,
+    color: '#4b5563',
+    fontWeight: '600',
   },
-  listContainer: {
-    padding: 20,
-    backgroundColor: '#fff',
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#a88f5d',
-    boxShadow: '0px 0px 6px rgba(0,0,0,0.1)',
+  description: {
+    marginTop: 8,
+    color: '#6b7280',
+    lineHeight: 20,
   },
-  list: {
-    flexDirection: 'column',
-    gap: 20,
-  },
-  listItem: {
-    marginBottom: 20,
-    padding: 10,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#a88f5d',
-    backgroundColor: '#fff',
-    boxShadow: '0px 0px 4px rgba(0,0,0,0.1)',
-  },
-  listItemContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  listImage: {
-    width: 100,
-    height: 150,
-    borderRadius: 8,
-  },
-  listItemText: {
-    flex: 1,
-  },
-  novelTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3a2a1f',
-    fontFamily: 'Georgia',
-  },
-  authorText: {
-    fontSize: 14,
-    color: '#6f4f2f',
-    fontFamily: 'Georgia', 
-  },
-  descriptionText: {
-    fontSize: 14,
-    color: '#6f4f2f',
-    fontFamily: 'Georgia', 
+  meta: {
+    marginTop: 10,
+    color: '#9ca3af',
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

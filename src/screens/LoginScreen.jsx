@@ -1,162 +1,172 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Alert } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useNavigation } from '@react-navigation/native';
-import backgroundImg from '../images/bkground.png'
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_ENDPOINTS, buildApiUrl } from '../constants/api';
 
-export default function LoginScreen() {
-  const [form, setForm] = useState({ user_id: '', username: '', password: '' });
+export default function LoginScreen({ navigation }) {
+  const [form, setForm] = useState({ username: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const navigation = useNavigation();
 
   const handleChange = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }));
   };
 
   const handleSubmit = async () => {
-    setLoading(true);
     setError('');
-    setSuccess('');
 
     if (!form.username || !form.password) {
-      setError('Both fields are required.');
-      setLoading(false);
+      setError('Both username and password are required.');
       return;
     }
 
+    setLoading(true);
+
     try {
-      const res = await fetch("https://lifegiver13.pythonanywhere.com/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const response = await fetch(buildApiUrl(API_ENDPOINTS.login), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
 
-      const data = await res.json(); 
+      const data = await response.json();
 
-      console.log("API Response:", data);  
-
-      if (!res.ok || data.status !== 'success') {
+      if (!response.ok || data.status !== 'success') {
         throw new Error(data.message || 'Login failed');
       }
 
-      setForm(prev => ({ ...prev, user_id: data.user_id }));
+      const username = data.username || form.username;
+      const userId = data.user_id ? String(data.user_id) : '';
 
-      await AsyncStorage.setItem('loggedIn', 'true');
-      await AsyncStorage.setItem('userId', data.user_id.toString());
-      await AsyncStorage.setItem('username', form.username);
-      await AsyncStorage.setItem('user', JSON.stringify({ user_id: data.user_id, username: form.username }));
+      await AsyncStorage.multiSet([
+        ['loggedIn', 'true'],
+        ['userId', userId],
+        ['username', username],
+        ['user', JSON.stringify({ user_id: userId, username })],
+      ]);
 
-      setSuccess('Login successful!');
-      Alert.alert('Login Successful', `Welcome, ${data.username}!`); 
-
-      navigation.navigate('Listings');
-
-    } catch (err) {
-      setError(err.message); 
-      Alert.alert('Login Failed', err.message); 
+      Alert.alert('Login successful', `Welcome, ${username}!`);
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs', params: { screen: 'Explore' } }],
+      });
+    } catch (submitError) {
+      setError(submitError.message);
+      Alert.alert('Login failed', submitError.message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Login</Text>
-      <Text style={styles.subtitle}>Fill in the form below to login.</Text>
-      <Text style={styles.subtitle}>
-        Don’t have an account?{' '}
-        <Text style={styles.link} onPress={() => navigation.navigate('Register')}>
-          Register
-        </Text>
-      </Text>
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.card}>
+        <Text style={styles.title}>Login</Text>
+        <Text style={styles.subtitle}>Continue your reading journey.</Text>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {success ? <Text style={styles.success}>{success}</Text> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <TextInput
-        style={styles.input}
-        placeholder="Username"
-        value={form.username}
-        onChangeText={text => handleChange('username', text)}
-      />
+        <TextInput
+          style={styles.input}
+          placeholder="Username"
+          placeholderTextColor="#9ca3af"
+          value={form.username}
+          autoCapitalize="none"
+          onChangeText={text => handleChange('username', text)}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          placeholderTextColor="#9ca3af"
+          secureTextEntry
+          value={form.password}
+          onChangeText={text => handleChange('password', text)}
+        />
 
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        secureTextEntry
-        value={form.password}
-        onChangeText={text => handleChange('password', text)}
-      />
+        <Pressable style={styles.primaryButton} onPress={handleSubmit} disabled={loading}>
+          <Text style={styles.primaryButtonText}>
+            {loading ? 'Signing in...' : 'Login'}
+          </Text>
+        </Pressable>
 
-      <Pressable style={styles.button} onPress={handleSubmit} disabled={loading}>
-        <Text style={styles.buttonText}>{loading ? 'Logging in...' : 'Login'}</Text>
-      </Pressable>
-    </View>
+        <Pressable
+          style={styles.secondaryButton}
+          onPress={() => navigation.navigate('Register')}
+        >
+          <Text style={styles.secondaryButtonText}>Create a new account</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    padding: 20,
+    backgroundColor: '#f8fafc',
     justifyContent: 'center',
-    backgroundColor: '#f4e1c1', 
+    padding: 16,
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    padding: 18,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    marginBottom: 12,
-    textAlign: 'center',
-    color: '#3a2a1f',  
-    fontFamily: 'Times New Roman',  
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#111827',
   },
   subtitle: {
-    fontSize: 16,
-    marginBottom: 8,
-    textAlign: 'center',
-    color: '#6f4f2f', 
-    fontFamily: 'Georgia',
-  },
-  link: {
-    color: '#7f3f00', 
-    textDecorationLine: 'underline',
-    fontFamily: 'Georgia',
-  },
-  input: {
-    backgroundColor: '#3a2a1f',
-    padding: 12,
-    marginVertical: 8,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#a88f5d', 
-    fontFamily: 'Georgia', 
-    color: '#fff', 
-  },
-  button: {
-    backgroundColor: '#3a2a1f', 
-    padding: 14,
-    borderRadius: 6,
-    alignItems: 'center',
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: '#a88f5d', 
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-    fontFamily: 'Georgia',  
+    marginTop: 6,
+    color: '#6b7280',
+    marginBottom: 12,
   },
   error: {
-    color: 'red',
-    textAlign: 'center',
-    marginVertical: 4,
+    color: '#dc2626',
+    marginBottom: 10,
   },
-  success: {
-    color: 'green',
-    textAlign: 'center',
-    marginVertical: 4,
+  input: {
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    color: '#111827',
+    backgroundColor: '#ffffff',
+  },
+  primaryButton: {
+    marginTop: 2,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    backgroundColor: '#ef4444',
+  },
+  primaryButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  secondaryButton: {
+    marginTop: 10,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  secondaryButtonText: {
+    color: '#111827',
+    fontWeight: '600',
   },
 });
